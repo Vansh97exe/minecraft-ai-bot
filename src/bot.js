@@ -36,6 +36,51 @@ function createLogger(level) {
   return logger;
 }
 
+// Collect the readable text from a Minecraft chat component. The server can
+// send a plain string, a JSON component or an NBT tree, so walk it all.
+function chatText(value, out = [], depth = 0) {
+  if (value === null || value === undefined || depth > 30) return out;
+  if (typeof value === 'string') {
+    out.push(value);
+    return out;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) chatText(item, out, depth + 1);
+    return out;
+  }
+  if (typeof value !== 'object') return out;
+  // Chat component form: { text, translate, extra, with }.
+  if (typeof value.text === 'string') out.push(value.text);
+  if (typeof value.translate === 'string') out.push(value.translate);
+  // NBT leaf form: { type: 'string', value: 'text' }.
+  if (typeof value.value === 'string' && (value.type === 'string' || !value.text)) out.push(value.value);
+  // Walk every child. This also covers the NBT form { type, value }.
+  for (const key of Object.keys(value)) {
+    const child = value[key];
+    if (child && typeof child === 'object') chatText(child, out, depth + 1);
+  }
+  return out;
+}
+
+function readableKickText(reason) {
+  let text = reason;
+  if (text && typeof text === 'object' && 'reason' in text) text = text.reason;
+  if (typeof text === 'string') {
+    // Some servers send the reason as a JSON string.
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === 'object') text = parsed;
+    } catch { /* keep the plain string */ }
+  }
+  const COLOR_WORDS = new Set(['black', 'dark_blue', 'dark_green', 'dark_aqua', 'dark_red', 'dark_purple', 'gold', 'gray', 'dark_gray', 'blue', 'green', 'aqua', 'red', 'light_purple', 'yellow', 'white', 'bold', 'italic', 'underlined', 'strikethrough', 'obfuscated', 'reset']);
+  const parts = chatText(text)
+    .map((s) => String(s).replace(/\u00a7[0-9a-fk-orx]/gi, '').trim())
+    .filter((s) => s && !COLOR_WORDS.has(s.toLowerCase()) && s !== 'compound' && s !== 'list' && s !== 'string');
+  // Remove duplicates and join the lines.
+  const joined = [...new Set(parts)].join(' ').replace(/\s+/g, ' ').trim();
+  return joined || String(reason);
+}
+
 // Turn Mineflayer/Minecraft error strings into useful hints.
 function explainError(err) {
   const text = String(err && err.message ? err.message : err);
@@ -48,6 +93,10 @@ function explainError(err) {
     [/Failed to verify username|Invalid session|online-mode/i, 'The server is in online mode (premium). MC_AUTH=offline cannot join it.'],
     [/You are not allowed|not allowed to join|blacklisted|banned/i, 'The server blocked this bot. Do not retry in a loop. Ask the server staff first.'],
     [/Server is full/i, 'The server is full. Try again later.'],
+    [/bot verification|verify you are human|Sonar/i, 'The server has bot protection. A Mineflayer bot usually cannot pass it. Ask the server staff, or use another server.'],
+    [/unusual activity|too many accounts|VPN|anonymi[sz]ing|looks like it comes from/i, 'The server protection blocked this IP address. Cloud and VPN addresses are often blocked. Ask the server staff to allow your IP, or run the bot from a home connection.'],
+    [/throttled|too many connection|slow down/i, 'The server blocks fast reconnects. Wait 1 to 2 minutes before you restart the bot.'],
+    [/protocol|version/i, 'The server runs a Minecraft version that Mineflayer does not know. MC_VERSION must be a version Mineflayer supports.'],
   ];
   for (const [pattern, hint] of hints) {
     if (pattern.test(text)) return hint;
@@ -231,14 +280,17 @@ function createBot(config, { logger = createLogger(config.logLevel) } = {}) {
     if (movement) movement.stopAll();
     sender.stop();
     logger.warn(`Connection closed: ${reason}`);
+    // A bare socket close hides the cause. Name the usual ones.
+    if (/socketClosed|ECONNRESET|socket hang up/i.test(String(reason))) {
+      logger.warn('Hint: the server closed the socket without a message. Common causes: MC_VERSION does not match the server, the server runs a Minecraft version Mineflayer does not support, or the server has bot protection or online mode.');
+    }
   });
 
   bot.on('kicked', (reason) => {
-    let text = reason;
-    if (reason && typeof reason === 'object') {
-      text = reason.translate || reason.text || JSON.stringify(reason);
-    }
+    const text = readableKickText(reason);
     logger.error(`Kicked by server: ${text}`);
+    const hint = explainError(text);
+    if (hint) logger.error(`Hint: ${hint}`);
   });
 
   bot.on('error', (err) => {
@@ -280,4 +332,4 @@ function createBot(config, { logger = createLogger(config.logLevel) } = {}) {
   return { bot, auth, sender, getRuntime: () => ({ movement, navigation, inventory, mining, builder, survival, commands, sender }), shutdown, logger };
 }
 
-module.exports = { createBot, createLogger, explainError };
+module.exports = { createBot, createLogger, explainError, readableKickText };
