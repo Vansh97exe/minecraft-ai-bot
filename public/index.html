@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minecraft AI Companion</title>
+<link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+<main>
+<h1>⛏ Minecraft AI Companion</h1>
+<p class="muted">Private owner control panel</p>
+
+<section id="login">
+<p>Sign in with your dashboard password.</p>
+<form id="loginForm" autocomplete="on" novalidate>
+<input id="password" name="password" type="password" autocomplete="current-password" placeholder="Dashboard password" maxlength="200" required>
+<button id="loginBtn" type="submit">Sign in</button>
+</form>
+<p id="loginError" class="error" role="status" aria-live="polite"></p>
+</section>
+
+<section id="panel" class="hidden">
+<div class="status" id="status">Loading…</div>
+
+<div class="grid">
+<div><span class="muted">Connection</span><strong id="stState">—</strong></div>
+<div><span class="muted">Bot</span><strong id="stUser">—</strong></div>
+<div><span class="muted">Server</span><strong id="stServer">—</strong></div>
+<div><span class="muted">Position</span><strong id="stPosition">—</strong></div>
+<div><span class="muted">Facing</span><strong id="stDirection">—</strong></div>
+<div><span class="muted">Health</span><strong id="stHealth">—</strong></div>
+<div><span class="muted">Hunger</span><strong id="stFood">—</strong></div>
+<div><span class="muted">Dimension</span><strong id="stDimension">—</strong></div>
+</div>
+
+<button id="connectBtn">Connect bot</button>
+<button id="disconnectBtn" class="secondary">Disconnect bot</button>
+
+<section id="liveSection">
+<h3>Live Viewer <span class="pill" id="viewerPill">offline</span></h3>
+<p class="hint">A real 3D view of the bot's Minecraft world. Drag to rotate, scroll to zoom, right-drag to pan.</p>
+
+<div class="viewer-wrap">
+<iframe id="viewerFrame" title="Minecraft live 3D view" src="about:blank" allow="fullscreen"></iframe>
+<div id="viewerOverlay" class="viewer-overlay">
+<p id="viewerMessage">Connect the bot to see the live view.</p>
+</div>
+</div>
+
+<p id="viewerNote" class="hint" role="status" aria-live="polite"></p>
+
+<div class="chat">
+<h3>Minecraft chat</h3>
+<div class="log" id="chatLog">No chat yet.</div>
+<form id="chatForm" class="taskrow">
+<input id="chatInput" maxlength="240" autocomplete="off" placeholder="Message to send as the bot">
+<button id="chatSendBtn" type="submit">Send</button>
+</form>
+<p id="chatStatus" class="hint" role="status" aria-live="polite"></p>
+</div>
+</section>
+
+<section>
+<h3>Survival automation</h3>
+<div class="taskrow">
+<label><input id="autoEatToggle" type="checkbox" checked> Auto-eat at low hunger</label>
+<label><input id="autoArmorToggle" type="checkbox" checked> Auto-equip better armor</label>
+<button id="saveSurvivalBtn">Save survival settings</button>
+</div>
+<p id="survivalSettingsStatus" class="hint">Automation runs while the bot is online.</p>
+</section>
+
+<h3>Task command</h3>
+<div class="taskrow">
+<input id="taskInput" maxlength="240" placeholder="e.g. follow me / mine 8 oak log">
+<button id="taskBtn">Run task</button>
+</div>
+<p class="hint">
+Supported: follow me, come here, stop, inventory, status,
+go to x y z, mine N block, mine area block radius N,
+craft N item, eat, equip item.
+</p>
+
+<section>
+<h3>Blueprint / farm builder <span class="pill">dashboard upload only</span></h3>
+<p class="hint">Upload .schem/.schematic here. Coordinates use one x,y,z line per chest. The bot checks materials, prepares its tools, clears the exact schematic footprint, then builds bottom-up.</p>
+<input id="schematicFile" type="file" accept=".schem,.schematic">
+<div class="grid">
+<label>Build anchor X<input id="buildX" type="number" placeholder="X"></label>
+<label>Build anchor Y<input id="buildY" type="number" placeholder="Y"></label>
+<label>Build anchor Z<input id="buildZ" type="number" placeholder="Z"></label>
+<label>Material chests (one x,y,z per line)<textarea id="materialChests" rows="3" placeholder="100,64,100&#10;101,64,100"></textarea></label>
+<label>Tools / armour chests (one x,y,z per line)<textarea id="toolsChests" rows="3" placeholder="110,64,100&#10;111,64,100"></textarea></label>
+<label>Temporary-block chests (one x,y,z per line)<textarea id="tempChests" rows="3" placeholder="120,64,100&#10;121,64,100"></textarea></label>
+<label>Temporary block item<input id="temporaryBlock" value="cobblestone"></label>
+<label>Placement delay (ms, 100–2000)<input id="placementDelay" type="number" min="100" max="2000" value="180"></label>
+</div>
+<div class="taskrow"><button id="uploadSchematicBtn">Upload schematic</button><button id="startBuildBtn">Clear area + build</button><button id="stopBuildBtn" class="secondary">Stop build</button></div>
+<p id="buildStatus" class="hint">No schematic uploaded.</p>
+</section>
+
+<section>
+<h3>Owner-only teleport requests</h3>
+<p class="hint">Bot requests can target only Vanshisdeadly. Incoming requests are accepted only when the server identifies Vanshisdeadly as the requester.</p>
+<div class="taskrow"><button id="tpaOwnerBtn">Bot → TPA Vanshisdeadly</button><button id="tpahereOwnerBtn">Bot → TPahere Vanshisdeadly</button><button id="tpaCancelBtn" class="secondary">Cancel bot request</button></div>
+<p id="tpaStatus" class="hint"></p>
+</section>
+
+<h3>Minecraft server command</h3>
+<div class="taskrow">
+<input id="serverCommand" maxlength="100" placeholder="e.g. sellgui, sellall">
+<button id="serverCommandBtn">Send</button>
+</div>
+
+<p class="hint">
+Sends a server command as the bot. Teleport-request commands (tpa, tpahere, tpaccept) are blocked. The bot ignores other players.
+</p>
+
+<p id="actionError" class="error"></p>
+
+<h3>Activity</h3>
+<div class="log" id="activity">Waiting for activity…</div>
+
+<button id="logoutBtn" class="secondary">Sign out</button>
+</section>
+</main>
+<script src="/dashboard.js"></script>
+</body>
+</html>

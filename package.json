@@ -1,0 +1,26 @@
+{
+  "name": "minecraft-ai-companion",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Private-dashboard Minecraft companion with live 3D viewer and owner-authenticated in-game commands",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "auth": "node tools/auth-code.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "canvas": "^3.2.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "http-proxy": "^1.18.1",
+    "mineflayer": "^4.39.1",
+    "mineflayer-pathfinder": "^2.4.5",
+    "prismarine-schematic": "^1.2.1",
+    "prismarine-viewer": "^1.33.0"
+  }
+}
